@@ -957,130 +957,266 @@ end
 ***VARIABLES DE EDUCACION***
 ****************************
 
-	*********
-	*aedu_ci*
-	*********
-	/* s03a_02a: nivel mas alto aprobado; s03a_02c: curso. Curso 8 en superior = nivel terminado */
-	* para tecnico/ETA/otros cursos (71, 72, 77, 78) se suma 12 anios + curso,
-	* presumiendo bachillerato; 64 casos no lo tienen segun s03a_03a/c (impacto despreciable en la media).
-	gen aedu_ci = .
-
-	* Ninguno, alfabetizacion o preescolar
-	replace aedu_ci = 0 if inlist(s03a_02a, 11, 12, 13)
-
-	* Primaria y secundaria (sistema actual y regimen anterior)
-	replace aedu_ci = s03a_02c if inlist(s03a_02a, 21, 31, 41, 51)
-	replace aedu_ci = s03a_02c + 5     if s03a_02a == 22  /* intermedio */
-	replace aedu_ci = s03a_02c + 5 + 3 if s03a_02a == 23  /* medio */
-	replace aedu_ci = s03a_02c + 8     if s03a_02a == 32  /* secundaria sistema anterior (4 anios) */
-	replace aedu_ci = s03a_02c + 6     if s03a_02a == 42  /* secundaria sistema actual (6 anios) */
-	replace aedu_ci = s03a_02c + 6     if s03a_02a == 52  /* CEMA */
-
-	* La educacion alternativa (61-65) no es educacion formal: missing.
-	*  impacto = 110 personas (96 ocupadas) sin aedu_ci/eduui/eduuc, aunque el aestudio del INE
-	* les asigna 1-12 anios (63 = Secundaria de Personas Jovenes y Adultas, 93 casos). Se mantiene en missing (criterio heredado
-	* de 2024); 36 hogares tienen top_edu_ocp asignado sobre aedu_ci missing. Pendiente de definir con SCL una equivalencia.
-	replace aedu_ci = . if inrange(s03a_02a, 61, 65)
-
-	* Superior
-	replace aedu_ci = s03a_02c + 12         if s03a_02c <= 5 & (inlist(s03a_02a, 71, 72, 73) | s03a_02a >= 77)
-	replace aedu_ci = s03a_02c + 12 + 5     if s03a_02c <= 5 & inlist(s03a_02a, 74, 75)
-	replace aedu_ci = s03a_02c + 12 + 5 + 2 if s03a_02c <= 5 & s03a_02a == 76
-
-	* Terminacion de nivel superior (curso = 8)
-	replace aedu_ci = 12 + 2     if inlist(s03a_02a, 71, 77, 78) & s03a_02c == 8
-	replace aedu_ci = 12 + 3     if s03a_02a == 72 & s03a_02c == 8
-	replace aedu_ci = 12 + 5     if s03a_02a == 73 & s03a_02c == 8
-	replace aedu_ci = 12 + 5 + 1 if s03a_02a == 74 & s03a_02c == 8
-	replace aedu_ci = 12 + 5 + 2 if s03a_02a == 75 & s03a_02c == 8
-	replace aedu_ci = 12 + 5 + 4 if s03a_02a == 76 & s03a_02c == 8
-
-	*en tecnico medio (71, dura 2 anios) y superior (72, dura 3) el curso 5
-	* no es un anio de estudio sino un codigo especial (egresado): sumarlo daba 17 anios (127 casos), mas que un titulado.
-	* Se topa en el nivel completo, igual que el aestudio del INE (14 y 15).
-	replace aedu_ci = 12 + 2 if s03a_02a == 71 & s03a_02c == 5
-	replace aedu_ci = 12 + 3 if s03a_02a == 72 & s03a_02c == 5
-
-	**********
-	*eduui_ci*
-	**********
-	/* la conclusion del nivel superior se toma del curso aprobado
-	   (s03a_02c == 8 = nivel terminado, igual que en aedu_ci) y no de s03a_05 (por que no se matriculo este anio),
-	   que clasificaba como "incompleta" a 2,904 titulados de tecnico superior/licenciatura que hoy trabajan.
-	   La serie BOL 2024 tiene el mismo error (heredado): recomputar si se publica la serie. */
-	gen byte eduuc_ci = 0
-	replace eduuc_ci = 1 if inlist(s03a_02a, 72, 73) & s03a_02c == 8
-	replace eduuc_ci = 1 if inlist(s03a_02a, 74, 75, 76) | (s03a_04 == 1 & inlist(s03a_06a, 74, 75, 76))
-	replace eduuc_ci = . if aedu_ci == .
-
-	**********
-	*eduui_ci*
-	**********
-	gen byte eduui_ci = 0
-	replace eduui_ci = 1 if (inlist(s03a_02a, 72, 73) & s03a_02c < 8) | (s03a_04 == 1 & inlist(s03a_06a, 72, 73))
-	* Quien ya completo el nivel superior (p.ej. posgrado) y cursa otra licenciatura es eduuc_ci=1, no eduui_ci
-	replace eduui_ci = 0 if eduuc_ci == 1
-	replace eduui_ci = . if aedu_ci == .
-
-	**********
-	*eduac_ci*
-	**********
-	/* CORRECCION (adversarial 2, MENOR-6): el 0 (tecnico superior) se asigna primero y el 1 (universitario, por nivel aprobado
-	   o por inscripcion actual) despues, para que prevalezca (40 casos quedaban con eduac_ci=0). */
-	gen byte eduac_ci = .
-	replace eduac_ci = 0 if s03a_02a == 72 | (s03a_04 == 1 & s03a_06a == 72)
-	replace eduac_ci = 1 if inrange(s03a_02a, 73, 76) | (s03a_04 == 1 & inrange(s03a_06a, 73, 76))
-	replace eduac_ci = . if aedu_ci == .
-
 	***********
-	*edupre_ci*
-	***********
-	gen byte edupre_ci = .
+* aedu_ci *
+***********
 
-	************
-	*asispre_ci*
-	************
-	gen byte asispre_ci = .
+/*
+s03a_02a: ¿Cuál fue el NIVEL Y CURSO más alto de instrucción que aprobó ?
+s03a_02c: Nivel o ciclo // Curso o grado
 
-	***********
-	*asiste_ci*
-	***********
-	/*asistencia = matricula
-	   (s03a_04), salvo los matriculados que hoy no pasan clases por una razon distinta a vacaciones o fin de ciclo
-	   (s03b_10 == 4 "No" y s03b_11 en 3-5: trabajo, traslado, otro; 58 casos). Segun el DDI, s03b_11 == 2 "culmino sus
-	   estudios" es haber concluido el anio/ciclo escolar y el cuestionario lo agrupa con "vacacion" (s03b_11 == 1):
-	   esos 213 matriculados se tratan como asistentes (la ronda 1 los clasificaba como no asistentes y bajaba la
-	   asistencia de 17-18 anios 4.1 pp). La encuesta se levanta en diciembre: los 6,011 matriculados de vacacion/receso
-	   (s03b_11 == 1) tambien son asistentes (criterio del manual). */
-	gen byte asiste_ci = .
-	replace asiste_ci = 0 if s03a_04 == 2
-	replace asiste_ci = 1 if s03a_04 == 1
-	replace asiste_ci = 0 if s03a_04 == 1 & s03b_10 == 4 & inrange(s03b_11, 3, 5)
+11. NINGUNO
+12. CURSO DE ALFABETIZACIÓN
+13. INICIAL O PRE-ESCOLAR (PRE KINDER/KINDER)
+
+*-----------------------------------*
+SISTEMA ESCOLAR ANTIGUO
+*-----------------------------------*
+
+21. BÁSICO (1 A 5 AÑOS)
+22. INTERMEDIO (1 A 3 AÑOS)
+23. MEDIO (1 A 4 AÑOS)
+
+*-----------------------------------*
+SISTEMA ESCOLAR ANTERIOR
+*-----------------------------------*
+
+31. PRIMARIA (1 A 8 AÑOS)
+32. SECUNDARIA (1 A 4 AÑOS)
+
+*-----------------------------------*
+SISTEMA ESCOLAR ACTUAL (GESTIÓN 2024)
+*-----------------------------------*
+
+41. PRIMARIA (1 A 6 AÑOS)
+42. SECUNDARIA (1 A 6 AÑOS)
+
+*-----------------------------------*
+EDUCACIÓN DE ADULTOS (Sistema Antiguo)
+*-----------------------------------*
+
+51. EDUCACIÓN BÁSICA DE ADULTOS (EBA)
+52. CENTRO DE EDUCACIÓN MEDIA DE ADULTOS (CEMA)
+61. EDUCACIÓN JUVENIL ALTERNATIVA (EJA)
+
+*-----------------------------------*
+EDUCACIÓN ALTERNATIVA ACTUAL (GESTIÓN 2024)
+*-----------------------------------*
+
+62. EDUCACIÓN PRIMARIA DE PERSONAS JÓVENES Y ADULTAS
+63. EDUCACIÓN SECUNDARIA DE PERSONAS JÓVENES Y ADULTAS
+64. PROGRAMA NACIONAL DE POST ALFABETIZACIÓN (PNP)
+
+*-----------------------------------*
+EDUCACIÓN ESPECIAL (GESTIÓN 2024)
+*-----------------------------------*
+
+65. EDUCACIÓN ESPECIAL (Personas con discapacidad) (1 a 14 años)
+
+*-----------------------------------*
+EDUCACIÓN SUPERIOR
+*-----------------------------------*
+
+71. TÉCNICO MEDIO
+72. TÉCNICO SUPERIOR
+73. LICENCIATURA
+74. DIPLOMADO
+75. MAESTRÍA
+76. DOCTORADO
+
+77. EDUCACIÓN TÉCNICA DE ADULTOS (ETA: TB, TA, TM)
+78. OTROS CURSOS (Duración menor a 2 años)
+
+Nota. Educación para adultos, inicial e informal equivale a sin estudios. Especial es missing
+*/
+gen double aedu_ci = .
+
+* Sin estudios, inicial, educación para adultos e informal
+replace aedu_ci = 0 if inlist(s03a_02a, 11,12,13,51,52,61,62,63,64,77)
+
+* Primaria
+replace aedu_ci = s03a_02c if inlist(s03a_02a, 21,31,41)
+
+* Intermedio
+replace aedu_ci = 5  + s03a_02c if s03a_02a == 22
+
+* Medio
+replace aedu_ci = 8  + s03a_02c if s03a_02a == 23
+
+* Secundaria
+replace aedu_ci = 8  + s03a_02c if s03a_02a == 32
+replace aedu_ci = 6  + s03a_02c if s03a_02a == 42
+
+* Superior universitaria
+replace aedu_ci = 12 + s03a_02c if s03a_02a == 73 & s03a_02c <= 5 & !missing(s03a_02c)
+replace aedu_ci = 17 if s03a_02a == 73 & s03a_02c >  5 & !missing(s03a_02c)
+
+* Superior técnica
+replace aedu_ci = 12 + s03a_02c if inlist(s03a_02a, 71,72) & s03a_02c <= 3 & !missing(s03a_02c)
+replace aedu_ci = 15 if inlist(s03a_02a, 71,72) & s03a_02c >  3 & !missing(s03a_02c)
+
+* Posgrado maestría
+replace aedu_ci = 17 + s03a_02c if s03a_02a == 75 & s03a_02c <= 2 & !missing(s03a_02c)
+replace aedu_ci = 19 if s03a_02a == 75 & s03a_02c >  2 & !missing(s03a_02c)
+
+* Posgrado doctorado
+replace aedu_ci = 19 + s03a_02c if s03a_02a == 76 & s03a_02c <= 4 & !missing(s03a_02c)
+replace aedu_ci = 23 if s03a_02a == 76 & s03a_02c >  4 & !missing(s03a_02c)
 
 	*************
-	*razonesnoasis_ci*
-	**************
-	/* s03a_05: por que no se inscribio. 1 culmino -> 2 falta de interes/termino; 2 enfermedad, 3 embarazo,
-	   4 labores de casa -> 3; 5 falto dinero, 6 trabajo -> 1; 7 no le corresponde por edad -> 4; 8 otro -> 5 */
-	gen byte razonesnoasis_ci = .
-	replace razonesnoasis_ci = 1 if inlist(s03a_05, 5, 6) & asiste_ci == 0
-	replace razonesnoasis_ci = 2 if s03a_05 == 1 & asiste_ci == 0
-	replace razonesnoasis_ci = 3 if inlist(s03a_05, 2, 3, 4) & asiste_ci == 0
-	replace razonesnoasis_ci = 4 if s03a_05 == 7 & asiste_ci == 0
-	replace razonesnoasis_ci = 5 if s03a_05 == 8 & asiste_ci == 0
-	* Matriculados que no asisten (s03b_11): 3 trabajo -> 1; 4 traslado de la familia -> 3; 5 otro -> 5
-	* (s03b_11 == 2 "culmino" ya no es no asistencia: adversarial 2, IMPORTANTE-1)
-	replace razonesnoasis_ci = 1 if s03a_04 == 1 & s03b_10 == 4 & s03b_11 == 3
-	replace razonesnoasis_ci = 3 if s03a_04 == 1 & s03b_10 == 4 & s03b_11 == 4
-	replace razonesnoasis_ci = 5 if s03a_04 == 1 & s03b_10 == 4 & s03b_11 == 5
+* edupre_ci *
+*************
 
-	***********
-	*edupub_ci*
-	***********
-	/* s03a_09: establecimiento donde se matriculo: 1 fiscal/publico/convenio, 2 particular */
-	gen byte edupub_ci = .
-	replace edupub_ci = 1 if s03a_09 == 1 & asiste_ci == 1
-	replace edupub_ci = 0 if s03a_09 == 2 & asiste_ci == 1
+gen edupre_ci = .
+replace edupre_ci = 1 if s03a_02a == 13 & s03a_02c == 2   // Sin estudios e inicial, educación para adultos y educación informal
+replace edupre_ci = 0 if !missing(s03a_02a) & edupre_ci != 1
+
+************
+* eduui_ci *
+************
+
+gen eduui_ci = .
+replace eduui_ci = 1 if s03a_02a == 73 & s03a_02c < 5                    // Superior universitaria incompleta
+replace eduui_ci = 1 if inlist(s03a_02a, 71, 72) & s03a_02c < 3          // Superior técnica incompleta
+replace eduui_ci = 0 if !missing(s03a_02a) & eduui_ci != 1
+
+************
+* eduuc_ci *
+************
+
+gen eduuc_ci = .
+replace eduuc_ci = 1 if s03a_02a == 73 & s03a_02c >= 5 & !missing(s03a_02c)              // Superior universitaria completa
+replace eduuc_ci = 1 if inlist(s03a_02a, 71, 72) & s03a_02c >= 3 & !missing(s03a_02c)    // Superior técnica completa
+replace eduuc_ci = 1 if inlist(s03a_02a, 75, 76) & !missing(s03a_02c)                    // Posgrado (maestría y doctorado)
+replace eduuc_ci = 0 if !missing(s03a_02a) & eduuc_ci != 1
+
+************
+* eduac_ci *
+************
+
+gen eduac_ci = .
+replace eduac_ci = 1 if inlist(s03a_02a, 73, 75, 76) & !missing(s03a_02c)   // Universitaria (completa o incompleta) y posgrado
+replace eduac_ci = 0 if inlist(s03a_02a, 71, 72) & !missing(s03a_02c)       // Superior técnica (completa o incompleta)
+
+************
+* asiste_ci *
+************
+
+/* 
+s03a_06a: ¿A qué NIVEL Y CURSO de educación escolar, alternativa, especial, superior o postgrado se inscribió/matriculó este año?
+
+12. CURSO DE ALFABETIZACIÓN
+*---------------------*
+SISTEMA ESCOLAR ACTUAL
+*---------------------*
+
+13. INICIAL O PRE ESCOLAR (PRE- KINDER/KINDER)
+41. PRIMARIA (1 A 6 AÑOS)
+42. SECUNDARIA (1 A 6 AÑOS)
+
+*---------------------------*
+EDUCACIÓN ALTERNATIVA ACTUAL
+*---------------------------*
+
+62. EDUCACIÓN PRIMARIA DE PERSONAS JÓVENES Y ADULTAS
+63. EDUCACIÓN SECUNDARIA DE PERSONAS JÓVENES Y ADULTAS
+64. PROGRAMA NACIONAL DE POST ALFABETIZACIÓN (PNP)
+
+*-----------------*
+EDUCACIÓN ESPECIAL
+*-----------------*
+
+65. EDUCACIÓN ESPECIAL (Personas con discapacidad)
+(1 a 14 años)
+
+EDUCACIÓN SUPERIOR
+*-----------------*
+
+71. TÉCNICO MEDIO
+72. TÉCNICO SUPERIOR
+73. LICENCIATURA
+74. DIPLOMADO
+75. MAESTRÍA
+76. DOCTORADO
+77. EDUCACIÓN TÉCNICA DE ADULTOS (ETA: TB, TA, TM)
+78. OTROS CURSOS (Duración menor a 2 años)
+*/
+
+gen asiste_ci = .
+replace asiste_ci = 1 if inlist(s03a_06a, 13, 41, 42, 71, 72, 73, 75, 76)
+
+************
+* edupub_ci *
+************
+
+/* 
+s03a_09: El establecimiento en el que se matriculó esta gestión 2025 es: (1) Pública; (2) Privada
+*/
+
+gen edupub_ci = .
+replace edupub_ci = 1 if s03a_09 == 1 & asiste_ci == 1
+replace edupub_ci = 0 if s03a_09 == 2 & asiste_ci == 1
+
+**************
+* asispre_ci *
+**************
+
+/* 
+s03a_06a: ¿A qué NIVEL Y CURSO de educación escolar, alternativa, especial, superior o postgrado se inscribió/matriculó este año?
+*/
+
+gen asispre_ci = .
+replace asispre_ci = 1 if s03a_06a == 13
+replace asispre_ci = 0 if !missing(s03a_06a) & asispre_ci != 1
+
+********************
+* razonesnoasis_ci *
+********************
+
+/* 
+s03a_05: ¿Por qué razón no se inscribió/matriculó? (Indague la razón más importante)
+
+1. CULMINÓ SUS ESTUDIOS
+2. POR ENFERMEDAD/ACCIDENTE/DISCAPACIDAD
+3. POR EMBARAZO
+4. POR REALIZAR LABORES DE CASA/CUIDADO DE NIÑOS/AS
+5. FALTÓ DINERO PARA COMPRAR ÚTILES,ETC.
+6. POR TRABAJO O POR AYUDAR EN EL NEGOCIO/ ACTIVIDAD DE MI FAMILIA 
+7. NO LE CORRESPONDE POR SU EDAD
+8. OTRO (Especifique)
+
+s03a_05e: OTRO Especique (detalle)
+*/
+
+replace s03a_05e = strtrim(s03a_05e)
+
+gen razonesnoasis_ci = .
+
+* 1. Problemas económicos / trabajo
+replace razonesnoasis_ci = 1 if asiste_ci != 1 & inlist(s03a_05, 5, 6) & missing(razonesnoasis_ci)
+
+* 2. Falta de interés / problemas de rendimiento
+replace razonesnoasis_ci = 2 if asiste_ci != 1 & s03a_05 == 8 & missing(razonesnoasis_ci) &  ///
+    inlist(s03a_05e, "FALTA DE INTERES", "POR FLOJO", "PORQUE NO QUISO ESTUDIAR",            ///
+                     "REPROBO", "REPROBO Y YA NO QUISO ESTUDIAR", "YA NO QUISO ESTUDIAR")
+replace razonesnoasis_ci = 2 if asiste_ci != 1 & s03a_05 == 1 & missing(razonesnoasis_ci)
+
+* 3. Quehaceres domésticos / embarazo / cuidado / problemas familiares o de salud
+replace razonesnoasis_ci = 3 if asiste_ci != 1 & inlist(s03a_05, 2, 3, 4) & missing(razonesnoasis_ci)
+replace razonesnoasis_ci = 3 if asiste_ci != 1 & s03a_05 == 8 & missing(razonesnoasis_ci) &  ///
+    inlist(s03a_05e, "PROBLEMAS FAMILIARES", "DEPRESION POR EL FALLECIMIENTO DE SU HERMANA", ///
+                     "ADICCION AL ALCOHOL", "EL NINO NO HABLA BIEN", "SE DEDICÓ A BEBER")
+
+* 4. Problemas de acceso
+replace razonesnoasis_ci = 4 if asiste_ci != 1 & s03a_05 == 8 & missing(razonesnoasis_ci) &  ///
+    inlist(s03a_05e, "FALTA DE OFERTA EDUCATIVA EN EL LUGAR", "POR TRASLADO DE CASA",        ///
+                     "PORQUE EL COLEGIO ES LEJOS", "POR DISCRIMINACIÓN",                     ///
+                     "POR BULLYING ESCOLAR", "POR EL PELIGRO DE NOCHE")
+
+* 5. Otros
+replace razonesnoasis_ci = 5 if asiste_ci != 1 & s03a_05 == 8 & missing(razonesnoasis_ci) &  ///
+    inlist(s03a_05e, "ESTABA CUMPLIENDO EL SERVICIO MILITAR", "REALIZA EL SERVICIO MILITAR", ///
+                     "RECIEN SALIO DEL CUARTEL", "RESERVA ACTIVA")
 
 
 ****************************
